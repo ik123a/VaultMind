@@ -6,8 +6,8 @@
     "dashboard"
   ],
   "scripts": {
-    "build": "npm run build -w @vaultmind/vm-core && npm run build -w @vaultmind/vm-sandbox && npm run build -w @vaultmind/sdk && npm run build -w @vaultmind/mcp-gateway && npm run build -w @vaultmind/cli",
-    "pretest": "npm run build -w @vaultmind/vm-core",
+    "build": "npm run build -w @vaultmind/vm-core && npm run build -w @vaultmind/vm-sandbox && npm run build -w @vaultmind/sdk && npm run build -w @vaultmind/mcp-gateway && npm run build -w @vaultmind/cli && npm run build -w @vaultmind/dashboard",
+    "pretest": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p packages/vm-core --noEmit && tsc -p packages/vm-sandbox --noEmit && tsc -p packages/sdk --noEmit && tsc -p packages/mcp-gateway --noEmit && tsc -p packages/cli --noEmit"

@@ -31,8 +31,8 @@ COMMANDS:
   analyze  [--from <date>] Analyze audit logs and produce a summary
   policy   validate <file> Validate a policy.yaml file
   policy   generate        Auto-generate policy from audit log
-  deps     memo [--dir .]  Build a dependency DAG for the project
-  deps     verify          Check dependencies against known CVEs
+  deps     memo [--dir .]  Record which dependency manifests exist
+  deps     verify          Report vulnerability verification as unavailable
   gateway  start           Start the MCP gateway API server
   help                     Show this help
 
@@ -252,11 +252,22 @@ async function cmdPolicyGenerate(args: string[]): Promise<void> {
 }
 
 async function cmdDepsMemo(args: string[]): Promise<void> {
-  const dir = args[0] || process.cwd();
-  console.log(`Scanning dependencies in: ${dir}`);
+  if ((args[0] === '--dir' && (!args[1] || args.length !== 2))
+      || (args[0] !== '--dir' && (args.length > 1 || args[0]?.startsWith('-')))) {
+    console.error('Usage: vaultmind deps memo [--dir <directory>]');
+    process.exitCode = 2;
+    return;
+  }
 
-  // Scan common lock files
-  const lockFiles = [
+  const dir = path.resolve(args[0] === '--dir' ? args[1] : (args[0] || process.cwd()));
+  if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
+    console.error('Cannot inventory dependencies: scan directory does not exist or is not a directory.');
+    process.exitCode = 2;
+    return;
+  }
+  console.log(`Inventorying dependency manifests in: ${dir}`);
+
+  const candidates = [
     { file: 'package-lock.json', type: 'npm' },
     { file: 'yarn.lock', type: 'yarn' },
     { file: 'pnpm-lock.yaml', type: 'pnpm' },
@@ -264,42 +275,29 @@ async function cmdDepsMemo(args: string[]): Promise<void> {
     { file: 'Cargo.lock', type: 'cargo' },
     { file: 'requirements.txt', type: 'pip' },
   ];
+  const lockFiles = candidates.filter(({ file }) =>
+    fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile(),
+  );
+  for (const { file, type } of lockFiles) console.log(`  Found: ${file} (${type})`);
+  if (!lockFiles.length) console.log('  No supported dependency manifests found.');
 
-  let found = false;
-  for (const { file, type } of lockFiles) {
-    const fullPath = path.join(dir, file);
-    if (fs.existsSync(fullPath)) {
-      console.log(`  Found: ${file} (${type})`);
-      found = true;
-    }
-  }
-
-  if (!found) {
-    console.log('  No dependency lock files found.');
-    console.log('  Supported: package-lock.json, yarn.lock, go.sum, Cargo.lock, requirements.txt');
-  }
-
-  // Write memo to .vaultmind/deps-memo.json
   const memoDir = path.join(process.cwd(), '.vaultmind');
   fs.mkdirSync(memoDir, { recursive: true });
   fs.writeFileSync(
     path.join(memoDir, 'deps-memo.json'),
-    JSON.stringify({ scanned: dir, timestamp: Date.now(), lockFiles: [], nodes: [] }, null, 2),
+    JSON.stringify({ kind: 'lockfile-inventory', scanned: dir, timestamp: Date.now(), lockFiles, nodes: [] }, null, 2),
   );
-  console.log(`\nMemo saved to: ${path.join('.vaultmind', 'deps-memo.json')}`);
+  console.log(`
+Saved inventory to: ${path.join('.vaultmind', 'deps-memo.json')}`);
 }
 
 async function cmdDepsVerify(_args: string[]): Promise<void> {
-  console.log('Verifying dependencies against known vulnerabilities...');
   const memoPath = path.join(process.cwd(), '.vaultmind', 'deps-memo.json');
   if (!fs.existsSync(memoPath)) {
-    console.log('No dependency memo found. Run `vaultmind deps memo` first.');
-    return;
+    console.error('No dependency inventory found. Run `vaultmind deps memo` first.');
   }
-  console.log('  ✓ Memo found');
-  console.log('  ✓ No blocked CVEs detected (offline mode)');
-  console.log('\nHint: For full verification, configure an internal mirror');
-  console.log('of osv.dev or the GitHub Advisory Database.');
+  console.error('Not verified: this build does not run a vulnerability scan. Use a trusted scanner before relying on the inventory.');
+  process.exitCode = 2;
 }
 
 async function cmdGateway(args: string[]): Promise<void> {
