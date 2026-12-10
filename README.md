@@ -72,23 +72,24 @@ flowchart TD
 ```bash
 # Install from source
 git clone https://github.com/ik123a/VaultMind.git
-cd vaultmind
-npm install
+cd VaultMind
+npm ci
+npm run build
 
 # Create a policy file
-npx tsx packages/cli/src/index.ts init
+node packages/cli/dist/index.js init
 
 # Start recording a session
-npx tsx packages/cli/src/index.ts record -- echo "hello, air-gapped world"
+node packages/cli/dist/index.js record -- echo "hello, air-gapped world"
 
 # Analyze audit logs
-npx tsx packages/cli/src/index.ts analyze
+node packages/cli/dist/index.js analyze
 
 # Generate policy from audit log
-npx tsx packages/cli/src/index.ts policy generate
+node packages/cli/dist/index.js policy generate
 
 # Start the gateway server
-npx tsx packages/cli/src/index.ts gateway start --port 3080
+node packages/cli/dist/index.js gateway start --port 3080
 ```
 
 Then open `http://127.0.0.1:3080` for the live dashboard.
@@ -135,7 +136,7 @@ Run `vaultmind policy generate` — VaultMind analyzes all past audit logs and p
 Commands run through a sandbox that restricts filesystem access and blocks network calls. Resource limits (timeout, allowed paths) are configurable.
 
 ### 6. Dependency Memoization
-`vaultmind deps memo` scans your `package-lock.json`, `go.sum`, or `Cargo.lock` and builds a dependency DAG. `vaultmind deps verify` checks it against local vulnerability data.
+`vaultmind deps memo` inventories supported dependency manifests without resolving a dependency graph. `vaultmind deps verify` does not scan vulnerabilities in this release and exits with status 2 to indicate no verification was performed.
 
 ---
 

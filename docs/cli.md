@@ -15,8 +15,8 @@ USAGE:
 | `analyze [--from <date>]` | Summarise recorded audit logs. |
 | `policy validate <file>` | Validate a policy file, printing errors and warnings. |
 | `policy generate` | Derive a `policy.yaml` skeleton from observed audit history. |
-| `deps memo [--dir .]` | Build a dependency DAG from a lockfile. |
-| `deps verify` | Check memoised dependencies against known CVEs. |
+| `deps memo [--dir .]` | Inventory recognized dependency manifests. |
+| `deps verify` | Report that vulnerability verification is unavailable (exit 2). |
 | `gateway start [--port N]` | Start the MCP gateway HTTP/WebSocket server. |
 | `help` | Print usage. |
 
@@ -47,11 +47,8 @@ The child process runs with `shell: true` on Windows, matching the host platform
 commands fall through to `help` rather than erroring, so a typo prints usage instead of a stack trace.
 A fatal error anywhere in `main()` prints `Fatal error:` and exits with code 1.
 
-## Dependency scanning
+## Dependency inventory
 
-`deps memo` reads the first lockfile it finds and reports when none is present. Supported
-files are `package-lock.json`, `yarn.lock`, `go.sum`, `Cargo.lock` and `requirements.txt`.
+`deps memo [--dir <directory>]` records the recognized regular files found in the scan directory to `.vaultmind/deps-memo.json` under the current working directory. It checks `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`, and `requirements.txt`. It does not resolve a package graph or contact a registry.
 
-`deps verify` runs in offline mode by default. It reports that no blocked CVEs were found
-and points at configuring an internal mirror of osv.dev or the GitHub Advisory Database for
-full coverage.
+`deps verify` exits with status 2. An inventory is not a vulnerability scan, and a memo file cannot establish whether dependencies are safe.
