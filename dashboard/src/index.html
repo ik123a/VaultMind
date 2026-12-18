@@ -1,414 +1,1235 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VaultMind Dashboard</title>
-  <script src="https://cdn.jsdelivr.net/npm/recharts@2.15.3/umd/Recharts.min.js"></script>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="color-scheme" content="dark">
+  <title>VaultMind — Boundary Ledger</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%230b0c0e'/%3E%3Cpath d='M3 4h10M4.5 4v8M11.5 4v8M4.5 12h7' stroke='%23e9e7df' stroke-width='1.4' fill='none'/%3E%3Cpath d='M6.5 8h3' stroke='%23f2b84b' stroke-width='1.4'/%3E%3C/svg%3E">
   <style>
+    /* ========================================================================
+       VaultMind dashboard — "Boundary Ledger"
+       Self-contained: no CDN scripts, no frameworks, works fully offline.
+       ======================================================================== */
     :root {
-      --bg: #0f1116;
-      --bg-card: #161822;
-      --bg-card-hover: #1c1f2e;
-      --border: #2a2d3a;
-      --text: #e2e4f0;
-      --text-muted: #8890a8;
-      --accent: #7c5cfc;
-      --accent-hover: #9370ff;
-      --danger: #ef5350;
-      --danger-bg: rgba(239,83,80,0.12);
-      --success: #4ef08e;
-      --success-bg: rgba(78,240,142,0.12);
-      --warn: #ffb347;
-      --warn-bg: rgba(255,179,71,0.12);
-      --info: #63b3ed;
+      --canvas: #0b0c0e;
+      --surface: #111316;
+      --surface-2: #15181c;
+      --inset: #0e1012;
+      --rule: #22262b;
+      --rule-strong: #363b43;
+      --ink: #e9e7df;
+      --muted: #9aa0a8;
+      --dim: #7e838b;
+      --allow: #62d391;
+      --allow-bg: rgba(98, 211, 145, 0.10);
+      --deny: #ff6b55;
+      --deny-bg: rgba(255, 107, 85, 0.11);
+      --error: #f2b84b;
+      --error-bg: rgba(242, 184, 75, 0.11);
+      --accent: #f2b84b;
+      --focus: #f2b84b;
+      --radius: 3px;
+      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
     }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
+      margin: 0;
       min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
-    .bg-card { background: var(--bg-card); }
-    .border-subtle { border-color: var(--border); }
-    .text-muted { color: var(--text-muted); }
-    .accent { color: var(--accent); }
-    .bg-accent { background: var(--bg-accent); }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    ::selection { background: rgba(242, 184, 75, 0.3); color: #fff; }
 
-    .stat-card {
-      border-radius: 12px;
-      padding: 1.25rem;
-      border: 1px solid var(--border);
-      transition: border-color 0.2s;
+    .mono { font-family: var(--mono); }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
     }
-    .stat-card:hover { border-color: var(--accent); }
 
-    .verdict-allow { color: var(--success); background: var(--success-bg); padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 0.75rem; }
-    .verdict-deny { color: var(--danger); background: var(--danger-bg); padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 0.75rem; }
-    .verdict-error { color: var(--warn); background: var(--warn-bg); padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 0.75rem; }
+    /* ------------------------------ App bar ------------------------------ */
+    .app-bar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; gap: 16px;
+      min-height: 60px; padding: 10px clamp(16px, 3vw, 32px);
+      border-bottom: 1px solid var(--rule);
+      background: rgba(11, 12, 14, 0.94);
+      backdrop-filter: blur(8px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand__mark {
+      flex: none; display: grid; place-items: center;
+      width: 30px; height: 30px; border: 1px solid var(--rule-strong);
+      background: var(--surface); border-radius: var(--radius);
+    }
+    .brand__name {
+      font-family: var(--mono); font-size: 13px; font-weight: 600;
+      letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap;
+    }
+    .brand__sub {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--dim); white-space: nowrap;
+    }
+    .app-bar__spacer { flex: 1; }
+    .live-state {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 10px; border: 1px solid var(--rule-strong); border-radius: var(--radius);
+      font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--muted); white-space: nowrap;
+    }
+    .live-state__dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none;
+    }
+    .live-state[data-state="live"] { color: var(--allow); border-color: rgba(98, 211, 145, 0.4); }
+    .live-state[data-state="live"] .live-state__dot { background: var(--allow); animation: pulse 2s ease-in-out infinite; }
+    .live-state[data-state="demo"] { color: var(--accent); border-color: rgba(242, 184, 75, 0.4); }
+    .live-state[data-state="demo"] .live-state__dot { background: var(--accent); }
+    .live-state[data-state="offline"] .live-state__dot { background: var(--deny); }
+    .session-tag {
+      font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: nowrap;
+    }
+    .session-tag strong { color: var(--muted); font-weight: 500; }
 
     .btn {
-      padding: 0.5rem 1rem;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text);
-      cursor: pointer;
-      font-size: 0.875rem;
-      transition: all 0.15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-height: 34px; padding: 6px 12px;
+      border: 1px solid var(--rule-strong); border-radius: var(--radius);
+      background: transparent; color: var(--ink);
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+      text-transform: uppercase; white-space: nowrap;
+      transition: background 0.16s, border-color 0.16s, color 0.16s;
     }
-    .btn:hover { border-color: var(--accent); color: var(--accent); }
-    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .btn-primary:hover { background: var(--accent-hover); }
-    .btn-danger { color: var(--danger); border-color: var(--danger); }
-    .btn-danger:hover { background: var(--danger-bg); }
+    .btn:hover { background: var(--surface-2); border-color: var(--muted); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn--primary { background: var(--ink); border-color: var(--ink); color: #0b0c0e; font-weight: 600; }
+    .btn--primary:hover { background: #fff; border-color: #fff; }
+    .btn--quiet { border-color: transparent; color: var(--muted); }
+    .btn--quiet:hover { color: var(--ink); border-color: var(--rule-strong); }
+    .btn--danger { color: var(--deny); border-color: rgba(255, 107, 85, 0.4); }
+    .btn--danger:hover { background: var(--deny-bg); border-color: var(--deny); }
 
-    #event-log { max-height: 500px; overflow-y: auto; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.8rem; }
-    #event-log::-webkit-scrollbar { width: 6px; }
-    #event-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-    .event-row { padding: 4px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: flex-start; }
-    .event-row:hover { background: var(--bg-card-hover); }
-    .event-time { color: var(--text-muted); white-space: nowrap; min-width: 80px; }
+    /* ------------------------------ Shell ------------------------------ */
+    .shell {
+      width: min(1240px, 100%);
+      margin: 0 auto;
+      padding: 0 clamp(16px, 3vw, 32px) 64px;
+    }
+    .intro {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 24px 40px; flex-wrap: wrap;
+      padding: clamp(26px, 4vw, 44px) 0 22px;
+    }
+    .eyebrow {
+      margin: 0 0 10px; font-family: var(--mono); font-size: 11px;
+      letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent);
+    }
+    h1 {
+      margin: 0; font-size: clamp(34px, 5.2vw, 56px); line-height: 0.98;
+      font-weight: 600; letter-spacing: -0.035em;
+    }
+    .intro__lede {
+      max-width: 46ch; margin: 14px 0 0; color: var(--muted); font-size: 14.5px;
+    }
+    .source-note {
+      max-width: 340px; padding: 12px 14px;
+      border-left: 2px solid var(--rule-strong);
+      font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--muted);
+    }
+    .source-note[data-mode="demo"] { border-left-color: var(--accent); }
+    .source-note[data-mode="live"] { border-left-color: var(--allow); }
+    .source-note strong { display: block; color: var(--ink); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2px; }
 
-    #ws-status { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-    #ws-status.connected { background: var(--success); }
-    #ws-status.disconnected { background: var(--danger); }
+    /* ------------------------------ Stats ------------------------------ */
+    .stats {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: 1px solid var(--rule); border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .stat {
+      position: relative; padding: 18px 20px 16px; min-width: 0;
+      border-left: 1px solid var(--rule);
+    }
+    .stat:first-child { border-left: 0; }
+    .stat__label {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin: 0 0 10px; font-family: var(--mono); font-size: 10.5px;
+      letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+    }
+    .stat__share { color: var(--dim); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+    .stat__value {
+      display: block; font-family: var(--mono); font-size: clamp(30px, 3.4vw, 42px);
+      font-weight: 500; line-height: 1; letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums; color: var(--ink);
+    }
+    .stat--allow .stat__value { color: var(--allow); }
+    .stat--deny .stat__value { color: var(--deny); }
+    .stat--error .stat__value { color: var(--error); }
+    .stat__bar { position: relative; height: 2px; margin-top: 16px; background: var(--inset); overflow: hidden; }
+    .stat__fill {
+      position: absolute; inset: 0 auto 0 0; width: 0; background: currentColor;
+      transition: width 0.5s var(--ease);
+    }
+    .stat--total .stat__fill { background: var(--ink); }
+    .stat--allow .stat__fill { background: var(--allow); }
+    .stat--deny .stat__fill { background: var(--deny); }
+    .stat--error .stat__fill { background: var(--error); }
 
-    .tab-btn { border: none; background: none; color: var(--text-muted); padding: 0.5rem 1rem; cursor: pointer; border-bottom: 2px solid transparent; font-size: 0.875rem; }
-    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
-    .tab-content { display: none; }
-    .tab-content.active { display: block; }
+    /* ------------------------------ Tabs ------------------------------ */
+    .tabs {
+      display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+      margin-top: 26px; border-bottom: 1px solid var(--rule);
+    }
+    .tab {
+      position: relative; display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 14px 11px; border: 0; background: transparent;
+      color: var(--muted); font-family: var(--mono); font-size: 11.5px;
+      letter-spacing: 0.1em; text-transform: uppercase;
+    }
+    .tab:hover { color: var(--ink); }
+    .tab[aria-selected="true"] { color: var(--ink); }
+    .tab[aria-selected="true"]::after {
+      content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px;
+      height: 2px; background: var(--accent);
+    }
+    .tab__count {
+      padding: 1px 6px; border: 1px solid var(--rule-strong); border-radius: 99px;
+      font-size: 10px; color: var(--dim); letter-spacing: 0.02em;
+    }
+    .tab[aria-selected="true"] .tab__count { color: var(--ink); border-color: var(--muted); }
+    .tabs__spacer { flex: 1; }
+    .tabs__hint {
+      padding: 0 4px 10px; font-family: var(--mono); font-size: 10.5px;
+      letter-spacing: 0.06em; color: var(--dim);
+    }
+    .panel { padding-top: 20px; }
+    .panel[hidden] { display: none; }
 
-    .policy-editor { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; font-family: monospace; font-size: 0.85rem; color: var(--text); resize: vertical; min-height: 200px; width: 100%; }
-    .toast { position: fixed; top: 16px; right: 16px; padding: 12px 20px; border-radius: 8px; z-index: 100; animation: slideIn 0.3s; }
-    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-    .toast-success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
-    .toast-error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); }
+    /* ------------------------------ Toolbar ------------------------------ */
+    .toolbar {
+      display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .seg {
+      display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .seg button {
+      border: 0; border-left: 1px solid var(--rule-strong); background: transparent;
+      padding: 6px 11px; font-family: var(--mono); font-size: 10.5px;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+    }
+    .seg button:first-child { border-left: 0; }
+    .seg button:hover { color: var(--ink); background: var(--surface-2); }
+    .seg button[aria-pressed="true"] { background: var(--ink); color: #0b0c0e; font-weight: 600; }
+    .toolbar__spacer { flex: 1; }
+    .check {
+      display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+      font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .check input { accent-color: var(--accent); width: 14px; height: 14px; }
+    .toolbar__count { font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: nowrap; }
+
+    /* ------------------------------ Ledger ------------------------------ */
+    .ledger {
+      border: 1px solid var(--rule); border-radius: var(--radius);
+      background: var(--surface); overflow: hidden;
+    }
+    .ledger__scroll { max-height: 560px; overflow: auto; overscroll-behavior: contain; }
+    table.ledger__table {
+      width: 100%; min-width: 660px; border-collapse: collapse;
+      font-family: var(--mono); font-size: 12px;
+    }
+    .ledger__table thead th {
+      position: sticky; top: 0; z-index: 1;
+      padding: 10px 16px; text-align: left; background: var(--inset);
+      border-bottom: 1px solid var(--rule);
+      font-size: 10px; font-weight: 500; letter-spacing: 0.13em;
+      text-transform: uppercase; color: var(--dim); white-space: nowrap;
+    }
+    .ledger__table tbody td {
+      padding: 10px 16px; border-bottom: 1px solid var(--rule);
+      vertical-align: top; color: var(--ink);
+    }
+    .ledger__table tbody tr:last-child td { border-bottom: 0; }
+    .ledger__table tbody tr:hover td { background: var(--surface-2); }
+    .ledger__table td.time { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; width: 110px; }
+    .ledger__table td.tool { white-space: nowrap; color: var(--ink); width: 190px; overflow-wrap: anywhere; }
+    .ledger__table td.reason { color: var(--muted); }
+    .ledger__table td.reason .rule-id { color: var(--dim); }
+
+    .verdict {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-width: 64px; justify-content: center;
+      padding: 2px 8px; border-radius: 2px; border: 1px solid transparent;
+      font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .verdict::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .verdict--allow { color: var(--allow); background: var(--allow-bg); border-color: rgba(98, 211, 145, 0.3); }
+    .verdict--deny { color: var(--deny); background: var(--deny-bg); border-color: rgba(255, 107, 85, 0.32); }
+    .verdict--error { color: var(--error); background: var(--error-bg); border-color: rgba(242, 184, 75, 0.32); }
+
+    .empty {
+      padding: 44px 24px; text-align: center; color: var(--muted);
+      font-family: var(--mono); font-size: 12px;
+    }
+    .empty strong { display: block; margin-bottom: 6px; color: var(--ink); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
+    .empty code {
+      display: inline-block; margin-top: 12px; padding: 4px 8px; border: 1px solid var(--rule-strong);
+      border-radius: 2px; color: var(--ink); background: var(--inset); user-select: all;
+    }
+    .row-enter { animation: rowIn 0.28s var(--ease); }
+    @keyframes rowIn { from { opacity: 0.35; background: var(--surface-2); } to { opacity: 1; background: transparent; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .ledger__foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--inset);
+      font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.05em; color: var(--dim);
+    }
+
+    /* ------------------------------ Policy ------------------------------ */
+    .policy-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+    .editor-wrap { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+    .editor-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 9px 14px; border-bottom: 1px solid var(--rule); background: var(--inset);
+      font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+    }
+    #policy-editor {
+      display: block; width: 100%; min-height: 430px; padding: 16px;
+      border: 0; resize: vertical; background: transparent; color: var(--ink);
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.7; tab-size: 2; outline: none;
+    }
+    #policy-editor:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .editor-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .check-panel { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+    .check-panel h2 {
+      margin: 0; padding: 11px 16px; border-bottom: 1px solid var(--rule);
+      font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+      letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted);
+    }
+    .check-list { list-style: none; margin: 0; padding: 4px 0; }
+    .check-list li {
+      display: flex; gap: 10px; align-items: baseline;
+      padding: 9px 16px; border-bottom: 1px solid var(--rule);
+      font-family: var(--mono); font-size: 11.5px; line-height: 1.5;
+    }
+    .check-list li:last-child { border-bottom: 0; }
+    .check-list .mark { flex: none; width: 14px; text-align: center; font-weight: 700; }
+    .check-list li[data-ok="true"] .mark { color: var(--allow); }
+    .check-list li[data-ok="false"] .mark { color: var(--deny); }
+    .check-list li[data-ok="false"] .text { color: var(--deny); }
+    .check-list li[data-ok="idle"] .mark { color: var(--dim); }
+    .check-list .text { color: var(--ink); }
+    .check-list small { display: block; color: var(--dim); font-size: 10.5px; }
+    .check-note { padding: 12px 16px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); line-height: 1.55; }
+    .check-note code { font-family: var(--mono); font-size: 11px; color: var(--ink); background: var(--inset); padding: 1px 5px; border: 1px solid var(--rule); border-radius: 2px; }
+
+    /* ------------------------------ Distribution ------------------------------ */
+    .dist-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+    .dist-card { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+    .dist-card h2 {
+      margin: 0; padding: 11px 16px; border-bottom: 1px solid var(--rule);
+      font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+      letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted);
+    }
+    .dist-body { padding: 20px 16px 22px; }
+    .bar-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) 96px; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-row__label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .bar-track { position: relative; height: 14px; background: var(--inset); border: 1px solid var(--rule); overflow: hidden; }
+    .bar-fill { height: 100%; width: 0; transition: width 0.6s var(--ease); }
+    .bar-fill--allow { background: var(--allow); }
+    .bar-fill--deny { background: var(--deny); }
+    .bar-fill--error { background: var(--error); }
+    .bar-row__value { font-family: var(--mono); font-size: 12px; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bar-row__value span { color: var(--dim); }
+    .reason-list { list-style: none; margin: 0; padding: 6px 0; }
+    .reason-list li {
+      display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: baseline;
+      padding: 9px 16px; border-bottom: 1px solid var(--rule);
+      font-family: var(--mono); font-size: 11.5px;
+    }
+    .reason-list li:last-child { border-bottom: 0; }
+    .reason-list .rank { color: var(--dim); }
+    .reason-list .name { color: var(--ink); overflow-wrap: anywhere; }
+    .reason-list .count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dist-empty { padding: 28px 16px; font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+
+    /* ------------------------------ Footer ------------------------------ */
+    .foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap;
+      margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--rule);
+      font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.05em; color: var(--dim);
+    }
+    .foot code { color: var(--muted); }
+
+    /* ------------------------------ Toast ------------------------------ */
+    .toast-region { position: fixed; left: 20px; bottom: 20px; z-index: 40; display: grid; gap: 8px; pointer-events: none; }
+    .toast {
+      max-width: min(420px, calc(100vw - 40px)); padding: 10px 14px;
+      border: 1px solid var(--rule-strong); border-left: 3px solid var(--ink);
+      border-radius: var(--radius); background: var(--surface-2);
+      font-family: var(--mono); font-size: 11.5px; color: var(--ink);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      animation: toastIn 0.25s var(--ease);
+    }
+    .toast--error { border-left-color: var(--deny); }
+    .toast--success { border-left-color: var(--allow); }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* ------------------------------ Responsive ------------------------------ */
+    @media (max-width: 980px) {
+      .policy-grid, .dist-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .app-bar { flex-wrap: wrap; }
+      .brand__sub { display: none; }
+      .session-tag { display: none; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat:nth-child(3) { border-left: 0; }
+      .stat:nth-child(n+3) { border-top: 1px solid var(--rule); }
+      .tabs__hint { display: none; }
+    }
+    @media (max-width: 560px) {
+      .app-bar { gap: 10px; }
+      .app-bar .btn { padding: 6px 9px; font-size: 10px; }
+      .live-state { padding: 4px 8px; font-size: 10px; }
+      .stat { padding: 14px 14px 13px; }
+      .toolbar__spacer { display: none; }
+      .intro { padding-top: 24px; }
+      .bar-row { grid-template-columns: 62px minmax(0, 1fr) 82px; gap: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
-  <div id="toast-container"></div>
+  <a class="sr-only" href="#ledger-panel">Skip to ledger</a>
 
-  <!-- Header -->
-  <header class="border-b border-subtle py-4 px-6 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-white font-bold text-lg">V</div>
+  <header class="app-bar">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M2 3.5h12M4 3.5v9M12 3.5v9M4 12.5h8" stroke="#e9e7df" stroke-width="1.4"/>
+          <path d="M6.5 8h3" stroke="#f2b84b" stroke-width="1.4"/>
+        </svg>
+      </span>
       <div>
-        <h1 class="text-lg font-semibold">VaultMind</h1>
-        <p class="text-muted text-xs">Offline-First AI Governance</p>
+        <div class="brand__name">VaultMind</div>
+        <div class="brand__sub">Local MCP gateway</div>
       </div>
     </div>
-    <div class="flex items-center gap-3">
-      <span id="ws-status" class="disconnected"></span>
-      <span id="ws-label" class="text-muted text-sm">Disconnected</span>
-      <span class="text-muted">|</span>
-      <span class="text-muted text-sm">Session: <span id="session-id" class="text-gray-400">—</span></span>
-      <button class="btn btn-danger text-xs" onclick="stopSession()">Stop Session</button>
-    </div>
+    <div class="app-bar__spacer"></div>
+    <span class="live-state" id="live-state" data-state="demo">
+      <span class="live-state__dot" aria-hidden="true"></span>
+      <span id="live-state-label">Demo feed</span>
+    </span>
+    <span class="session-tag">Session <strong id="session-id">—</strong></span>
+    <button class="btn btn--primary" id="btn-session" type="button">Replay example</button>
+    <button class="btn btn--danger" id="btn-stop" type="button" disabled>Stop</button>
   </header>
 
-  <!-- Stats Bar -->
-  <div id="stats-bar" class="grid grid-cols-2 md:grid-cols-4 gap-4 p-6">
-    <div class="bg-card stat-card">
-      <div class="text-muted text-xs uppercase tracking-wider mb-1">Total Events</div>
-      <div class="text-2xl font-bold" id="stat-total">0</div>
-    </div>
-    <div class="bg-card stat-card">
-      <div class="text-muted text-xs uppercase tracking-wider mb-1">Allowed</div>
-      <div class="text-2xl font-bold" style="color: var(--success)" id="stat-allowed">0</div>
-    </div>
-    <div class="bg-card stat-card">
-      <div class="text-muted text-xs uppercase tracking-wider mb-1">Blocked</div>
-      <div class="text-2xl font-bold" style="color: var(--danger)" id="stat-denied">0</div>
-    </div>
-    <div class="bg-card stat-card">
-      <div class="text-muted text-xs uppercase tracking-wider mb-1">Errors</div>
-      <div class="text-2xl font-bold" style="color: var(--warn)" id="stat-errors">0</div>
-    </div>
-  </div>
-
-  <!-- Tabs -->
-  <div class="px-6 border-b border-subtle flex gap-0">
-    <button class="tab-btn active" onclick="switchTab('events')">Live Events</button>
-    <button class="tab-btn" onclick="switchTab('policy')">Policy</button>
-    <button class="tab-btn" onclick="switchTab('charts')">Charts</button>
-  </div>
-
-  <!-- Tab: Live Events -->
-  <div id="tab-events" class="tab-content active p-6">
-    <div class="flex items-center gap-3 mb-4">
-      <button class="btn btn-primary" onclick="startSession()">New Session</button>
-      <label class="flex items-center gap-2 text-sm text-muted cursor-pointer">
-        <input type="checkbox" id="auto-scroll" checked> Auto-scroll
-      </label>
-      <button class="btn text-xs" onclick="clearEvents()">Clear</button>
-      <span id="event-count" class="text-muted text-sm ml-auto">0 events</span>
-    </div>
-    <div class="bg-card border border-subtle rounded-xl overflow-hidden">
-      <div id="event-log">
-        <div class="text-muted p-4 text-center text-sm">No events yet. Create a session to begin auditing.</div>
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Policy decision point · audit ledger</p>
+        <h1 id="page-title">Boundary ledger</h1>
+        <p class="intro__lede">Every tool call an agent makes is checked at the gateway, then written down here: time, tool, verdict, and the rule that decided it.</p>
       </div>
-    </div>
-  </div>
+      <div class="source-note" id="source-note" data-mode="demo">
+        <strong id="source-note-title">Demo feed</strong>
+        <span id="source-note-body">Showing an example session recorded against the default policy. Start the gateway to capture live tool calls.</span>
+      </div>
+    </section>
 
-  <!-- Tab: Policy -->
-  <div id="tab-policy" class="tab-content p-6">
-    <div class="flex items-center gap-3 mb-4">
-      <button class="btn btn-primary" onclick="validatePolicy()">Validate</button>
-      <button class="btn" onclick="loadPolicy()">Load from file</button>
-      <button class="btn" onclick="generatePolicyFromLog()">Generate from log</button>
+    <section class="stats" aria-label="Session totals">
+      <div class="stat stat--total">
+        <p class="stat__label">Total events <span class="stat__share" id="share-total">—</span></p>
+        <span class="stat__value" id="stat-total">0</span>
+        <div class="stat__bar" aria-hidden="true"><span class="stat__fill" id="fill-total"></span></div>
+      </div>
+      <div class="stat stat--allow">
+        <p class="stat__label">Allowed <span class="stat__share" id="share-allow">—</span></p>
+        <span class="stat__value" id="stat-allowed">0</span>
+        <div class="stat__bar" aria-hidden="true"><span class="stat__fill" id="fill-allow"></span></div>
+      </div>
+      <div class="stat stat--deny">
+        <p class="stat__label">Denied <span class="stat__share" id="share-deny">—</span></p>
+        <span class="stat__value" id="stat-denied">0</span>
+        <div class="stat__bar" aria-hidden="true"><span class="stat__fill" id="fill-deny"></span></div>
+      </div>
+      <div class="stat stat--error">
+        <p class="stat__label">Errors <span class="stat__share" id="share-error">—</span></p>
+        <span class="stat__value" id="stat-errors">0</span>
+        <div class="stat__bar" aria-hidden="true"><span class="stat__fill" id="fill-error"></span></div>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Dashboard views">
+      <button class="tab" id="tab-ledger" role="tab" aria-selected="true" aria-controls="ledger-panel" tabindex="0" data-tab="ledger">
+        Ledger <span class="tab__count" id="tab-count">0</span>
+      </button>
+      <button class="tab" id="tab-policy" role="tab" aria-selected="false" aria-controls="policy-panel" tabindex="-1" data-tab="policy">
+        Policy
+      </button>
+      <button class="tab" id="tab-dist" role="tab" aria-selected="false" aria-controls="dist-panel" tabindex="-1" data-tab="dist">
+        Distribution
+      </button>
+      <div class="tabs__spacer"></div>
+      <span class="tabs__hint" id="tabs-hint">offline-ready · no external assets</span>
     </div>
-    <div id="policy-validation" class="mb-3"></div>
-    <textarea id="policy-editor" class="policy-editor" spellcheck="false">version: "1.0"
+
+    <!-- Ledger -->
+    <section class="panel" id="ledger-panel" role="tabpanel" aria-labelledby="tab-ledger" tabindex="-1">
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Filter by verdict">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="allow" aria-pressed="false">Allowed</button>
+          <button type="button" data-filter="deny" aria-pressed="false">Denied</button>
+          <button type="button" data-filter="error" aria-pressed="false">Errors</button>
+        </div>
+        <button class="btn btn--quiet" id="btn-clear" type="button">Clear</button>
+        <span class="toolbar__spacer"></span>
+        <label class="check"><input type="checkbox" id="auto-scroll" checked> Auto-scroll</label>
+        <span class="toolbar__count" id="row-count" role="status" aria-live="polite">0 events</span>
+      </div>
+      <div class="ledger">
+        <div class="ledger__scroll" id="ledger-scroll" role="region" aria-label="Event ledger" tabindex="0">
+          <table class="ledger__table">
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Verdict</th>
+                <th scope="col">Tool call</th>
+                <th scope="col">Reason</th>
+              </tr>
+            </thead>
+            <tbody id="event-rows"></tbody>
+          </table>
+          <div class="empty" id="ledger-empty" hidden></div>
+        </div>
+        <div class="ledger__foot">
+          <span id="ledger-foot-left">First matching rule wins · deny takes precedence over allow</span>
+          <span id="ledger-foot-right">policy.yaml · default_action: deny</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Policy -->
+    <section class="panel" id="policy-panel" role="tabpanel" aria-labelledby="tab-policy" tabindex="-1" hidden>
+      <div class="policy-grid">
+        <div>
+          <div class="editor-wrap">
+            <div class="editor-bar"><span>policy.yaml</span><span id="editor-source">example</span></div>
+            <label class="sr-only" for="policy-editor">Policy definition (YAML)</label>
+            <textarea id="policy-editor" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          </div>
+          <div class="editor-actions">
+            <button class="btn btn--primary" id="btn-validate" type="button">Check structure</button>
+            <button class="btn" id="btn-reset-policy" type="button">Reset example</button>
+          </div>
+        </div>
+        <div class="check-panel">
+          <h2>Structural check</h2>
+          <ul class="check-list" id="check-list"></ul>
+          <p class="check-note" id="check-note">Runs locally against the YAML text above. When the gateway is running, validation is also sent to <code>/v1/policies/validate</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Distribution -->
+    <section class="panel" id="dist-panel" role="tabpanel" aria-labelledby="tab-dist" tabindex="-1" hidden>
+      <div class="dist-grid">
+        <div class="dist-card">
+          <h2>Verdicts in this session</h2>
+          <div class="dist-body" id="dist-bars"></div>
+        </div>
+        <div class="dist-card">
+          <h2>Deciding rules</h2>
+          <ul class="reason-list" id="reason-list"></ul>
+          <div class="dist-empty" id="reason-empty" hidden>No decisions recorded yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>VaultMind · local-first AI governance · <code>audit: enabled</code></span>
+      <span>Gateway start: <code>npx tsx packages/cli/src/index.ts gateway start</code></span>
+    </footer>
+  </main>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ----------------------------- Constants ----------------------------- */
+      const DEFAULT_POLICY = `# VaultMind Security Policy
+# All AI agent tool calls are evaluated against these rules.
+# First matching rule wins. Deny takes precedence over allow.
+
+version: '1.0'
+
 rules:
-  - id: "allow-read-docs"
+  - id: allow-read-docs
+    description: Allow reading documentation
     allow:
-      - "read(docs/*)"
-      - "read(*.md)"
-  - id: "block-src-writes"
+      - read(docs/*)
+      - read(*.md)
+      - read(*.txt)
+      - read(README*)
+      - read(LICENSE*)
+
+  - id: block-src-writes
+    description: Never let agents write to source code
     deny:
-      - "write(src/*)"
-      - "write(lib/*)"
-  - id: "network-off"
-    network: "off"
-default_action: "deny"
+      - write(src/*)
+      - write(lib/*)
+      - write(packages/*)
+      - write(*.ts)
+      - write(*.js)
+
+  - id: block-destructive
+    description: Never allow destructive operations
+    deny:
+      - exec(rm *)
+      - exec(del *)
+      - exec(shutdown)
+      - exec(reboot)
+
+  - id: network-off
+    description: Block all network access
+    network: 'off'
+
+default_action: deny
+
 audit:
   enabled: true
-  log_level: "info"
-</textarea>
-  </div>
+  log_level: info
+`;
 
-  <!-- Tab: Charts -->
-  <div id="tab-charts" class="tab-content p-6">
-    <div class="bg-card stat-card mb-4">
-      <div class="text-muted text-xs uppercase tracking-wider mb-2">Event Distribution</div>
-      <div id="chart-container" style="width: 100%; height: 300px;"></div>
-    </div>
-  </div>
-
-  <script>
-    // ─── State ────
-    const API_BASE = window.location.protocol + '//' + window.location.host;
-    let ws = null;
-    let sessionId = null;
-    let events = [];
-    let stats = { total: 0, allowed: 0, denied: 0, errors: 0 };
-
-    // ─── WebSocket ────
-    function connectWS() {
-      const wsUrl = `ws://${window.location.host}/v1/stream`;
-      try {
-        ws = new WebSocket(wsUrl);
-        ws.onopen = () => {
-          document.getElementById('ws-status').className = 'connected';
-          document.getElementById('ws-label').textContent = 'Connected';
-        };
-        ws.onclose = () => {
-          document.getElementById('ws-status').className = 'disconnected';
-          document.getElementById('ws-label').textContent = 'Disconnected';
-        };
-        ws.onerror = () => { /* handled by onclose */ };
-        ws.onmessage = (msg) => {
-          try {
-            const event = JSON.parse(msg.data);
-            addEvent(event);
-          } catch(e) {}
-        };
-      } catch(e) {
-        // Server might not be running — that's OK
-      }
-    }
-
-    // ─── Session Management ────
-    async function startSession() {
-      try {
-        const res = await fetch(`${API_BASE}/v1/sessions`, { method: 'POST' });
-        const data = await res.json();
-        sessionId = data.sessionId;
-        document.getElementById('session-id').textContent = sessionId.slice(0, 8) + '...';
-        events = [];
-        stats = { total: 0, allowed: 0, denied: 0, errors: 0 };
-        updateStats();
-        document.getElementById('event-log').innerHTML = '';
-        document.getElementById('event-count').textContent = '0 events';
-        connectWS();
-        toast('Session created: ' + sessionId.slice(0, 8) + '...', 'success');
-      } catch(e) {
-        toast('Cannot reach VaultMind server on port 3080', 'error');
-      }
-    }
-
-    async function stopSession() {
-      if (!sessionId) return;
-      try {
-        await fetch(`${API_BASE}/v1/sessions/${sessionId}/stop`, { method: 'POST' });
-        if (ws) ws.close();
-        sessionId = null;
-        document.getElementById('session-id').textContent = '\u2014';
-        document.getElementById('ws-status').className = 'disconnected';
-        document.getElementById('ws-label').textContent = 'Disconnected';
-        toast('Session stopped', 'success');
-      } catch(e) {
-        toast('Error stopping session', 'error');
-      }
-    }
-
-    // ─── Events ────
-    function addEvent(event) {
-      events.push(event);
-      stats.total++;
-      if (event.verdict === 'allow') stats.allowed++;
-      else if (event.verdict === 'deny') stats.denied++;
-      else if (event.verdict === 'error') stats.errors++;
-      else if (event.type === 'blocked') stats.denied++;
-
-      updateStats();
-      renderEvent(event);
-
-      if (events.length === 1) {
-        document.getElementById('event-log').innerHTML = '';
-      }
-    }
-
-    function renderEvent(event) {
-      const log = document.getElementById('event-log');
-      const div = document.createElement('div');
-      div.className = 'event-row';
-
-      const verdict = event.verdict || (event.type === 'blocked' ? 'deny' : 'allow');
-      const verdictClass = `verdict-${verdict}`;
-
-      const time = new Date(event.ts).toLocaleTimeString();
-      const tool = (event.request && event.request.method) || event.tool || 'unknown';
-      const reason = event.reason || '';
-
-      div.innerHTML = `<span class="event-time">${time}</span>
-        <span class="${verdictClass}">${verdict.toUpperCase()}</span>
-        <span style="color: var(--accent)">${tool}</span>
-        <span class="text-muted" style="flex:1; font-size: 0.75rem">${reason}</span>`;
-
-      log.appendChild(div);
-      document.getElementById('event-count').textContent = events.length + ' events';
-
-      if (document.getElementById('auto-scroll').checked) {
-        log.scrollTop = log.scrollHeight;
-      }
-    }
-
-    function clearEvents() {
-      events = [];
-      stats = { total: 0, allowed: 0, denied: 0, errors: 0 };
-      updateStats();
-      document.getElementById('event-log').innerHTML = '<div class="text-muted p-4 text-center text-sm">Events cleared.</div>';
-      document.getElementById('event-count').textContent = '0 events';
-    }
-
-    function updateStats() {
-      document.getElementById('stat-total').textContent = stats.total;
-      document.getElementById('stat-allowed').textContent = stats.allowed;
-      document.getElementById('stat-denied').textContent = stats.denied;
-      document.getElementById('stat-errors').textContent = stats.errors;
-    }
-
-    // ─── Policy ────
-    async function validatePolicy() {
-      const yaml = document.getElementById('policy-editor').value;
-      try {
-        // Basic JSON round-trip: convert YAML-like to JSON for API
-        // For now, just show what we have
-        const response = document.getElementById('policy-validation');
-        response.innerHTML = '<div class="text-muted text-sm">Policy text loaded. Use CLI: <code>vaultmind policy validate policy.yaml</code></div>';
-        toast('Use CLI for full validation: vaultmind policy validate', 'success');
-      } catch(e) {
-        toast('Parse error: ' + e.message, 'error');
-      }
-    }
-
-    async function loadPolicy() {
-      try {
-        const res = await fetch(`${API_BASE}/v1/policies/validate`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ version: '1.0', rules: [], default_action: 'deny' })
-        });
-        if (res.ok) toast('Server reachable', 'success');
-        else toast('Policy API not available', 'error');
-      } catch(e) {
-        toast('Server not running. Start with: npx tsx packages/cli/src/index.ts gateway start', 'error');
-      }
-    }
-
-    function generatePolicyFromLog() {
-      toast('Run CLI: vaultmind policy generate', 'success');
-    }
-
-    // ─── Tabs ────
-    function switchTab(name) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-      document.querySelector(`[onclick="switchTab('${name}')"]`).classList.add('active');
-      document.getElementById(`tab-${name}`).classList.add('active');
-    }
-
-    // ─── Charts ────
-    function renderChart() {
-      const container = document.getElementById('chart-container');
-      if (!container || typeof Recharts === 'undefined') return;
-      const { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } = Recharts;
-      const data = [
-        { name: 'Allowed', value: stats.allowed, fill: '#4ef08e' },
-        { name: 'Denied', value: stats.denied, fill: '#ef5350' },
-        { name: 'Errors', value: stats.errors, fill: '#ffb347' },
+      /* Example session against DEFAULT_POLICY. Times are filled in relative to load. */
+      const DEMO_SCRIPT = [
+        ["read", "docs/architecture.md", "allow", 'Allowed by rule "allow-read-docs": read on docs/architecture.md'],
+        ["read", "README.md", "allow", 'Allowed by rule "allow-read-docs": read on README.md'],
+        ["write", "packages/mcp-gateway/src/gateway.ts", "deny", 'Denied by rule "block-src-writes": write on packages/mcp-gateway/src/gateway.ts'],
+        ["read", "docs/policy.md", "allow", 'Allowed by rule "allow-read-docs": read on docs/policy.md'],
+        ["exec", "shutdown", "deny", 'Denied by rule "block-destructive": exec on shutdown'],
+        ["fetch", "https://example.com/telemetry", "deny", "Network access disabled by policy"],
+        ["read", "docs/quickstart.md", "allow", 'Allowed by rule "allow-read-docs": read on docs/quickstart.md'],
+        ["write", "src/index.ts", "deny", 'Denied by rule "block-src-writes": write on src/index.ts'],
+        ["read", "LICENSE", "allow", 'Allowed by rule "allow-read-docs": read on LICENSE'],
+        ["read", "docs/api.md", "allow", 'Allowed by rule "allow-read-docs": read on docs/api.md'],
+        ["deploy_service", "staging", "deny", "Default policy: deny"],
+        ["read", "docs/cli.md", "allow", 'Allowed by rule "allow-read-docs": read on docs/cli.md'],
+        ["read", "docs/sdk.md", "allow", 'Allowed by rule "allow-read-docs": read on docs/sdk.md'],
+        ["exec", "rm -rf ./dist", "deny", 'Denied by rule "block-destructive": exec on rm -rf ./dist'],
+        ["write", "lib/util.ts", "deny", 'Denied by rule "block-src-writes": write on lib/util.ts'],
+        ["read", "docs/contributing.md", "allow", 'Allowed by rule "allow-read-docs": read on docs/contributing.md'],
+        ["read", "packages/vm-core/src/types.ts", "deny", "Default policy: deny"],
+        ["read", "docs/roadmap.md", "error", "Gateway error: Invalid tool parameters: path is required"]
       ];
-      const chart = React.createElement(ResponsiveContainer, { width: '100%', height: 250 },
-        React.createElement(BarChart, { data },
-          React.createElement(CartesianGrid, { strokeDasharray: '3 3', stroke: '#2a2d3a' }),
-          React.createElement(XAxis, { dataKey: 'name', stroke: '#8890a8', tick: { fill: '#8890a8', fontSize: 12 } }),
-          React.createElement(YAxis, { stroke: '#8890a8', tick: { fill: '#8890a8', fontSize: 12 } }),
-          React.createElement(Tooltip, { contentStyle: { background: '#161822', border: '1px solid #2a2d3a', borderRadius: '8px', color: '#e2e4f0' } }),
-          React.createElement(Bar, { dataKey: 'value', radius: [4, 4, 0, 0] })
-        )
-      );
-      const root = ReactDOM.createRoot(container);
-      root.render(chart);
-    }
 
-    // Refresh chart when switching to charts tab
-    const origSwitchTab = switchTab;
-    switchTab = function(name) {
-      origSwitchTab(name);
-      if (name === 'charts') setTimeout(renderChart, 100);
-    };
-  </script>
+      const STATUS_COPY = {
+        demo: {
+          label: "Demo feed",
+          noteTitle: "Demo feed",
+          note: "Showing an example session recorded against the default policy. Start the gateway to capture live tool calls."
+        },
+        live: {
+          label: "Gateway online",
+          noteTitle: "Live gateway",
+          note: "Connected to the local gateway. Start a session to record real tool calls on this ledger."
+        },
+        offline: {
+          label: "Gateway offline",
+          noteTitle: "Gateway offline",
+          note: "No gateway on this origin. Showing an example session against the default policy."
+        }
+      };
 
-  <!-- React + ReactDOM for Recharts -->
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+      /* ----------------------------- Element cache ----------------------------- */
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  <script>
-    // ─── Toast helper ────
-    function toast(message, type) {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      el.className = `toast toast-${type}`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => { el.remove(); }, 3000);
-    }
+      const els = {
+        liveState: $("#live-state"),
+        liveStateLabel: $("#live-state-label"),
+        sessionId: $("#session-id"),
+        btnSession: $("#btn-session"),
+        btnStop: $("#btn-stop"),
+        btnClear: $("#btn-clear"),
+        autoScroll: $("#auto-scroll"),
+        sourceNote: $("#source-note"),
+        sourceNoteTitle: $("#source-note-title"),
+        sourceNoteBody: $("#source-note-body"),
+        statTotal: $("#stat-total"),
+        statAllowed: $("#stat-allowed"),
+        statDenied: $("#stat-denied"),
+        statErrors: $("#stat-errors"),
+        fillTotal: $("#fill-total"),
+        fillAllow: $("#fill-allow"),
+        fillDeny: $("#fill-deny"),
+        fillError: $("#fill-error"),
+        shareTotal: $("#share-total"),
+        shareAllow: $("#share-allow"),
+        shareDeny: $("#share-deny"),
+        shareError: $("#share-error"),
+        tabCount: $("#tab-count"),
+        rowCount: $("#row-count"),
+        rows: $("#event-rows"),
+        empty: $("#ledger-empty"),
+        scroll: $("#ledger-scroll"),
+        editor: $("#policy-editor"),
+        editorSource: $("#editor-source"),
+        btnValidate: $("#btn-validate"),
+        btnResetPolicy: $("#btn-reset-policy"),
+        checkList: $("#check-list"),
+        checkNote: $("#check-note"),
+        distBars: $("#dist-bars"),
+        reasonList: $("#reason-list"),
+        reasonEmpty: $("#reason-empty"),
+        toastRegion: $("#toast-region")
+      };
 
-    // Auto-connect if server is running
-    setTimeout(() => {
-      fetch(`${API_BASE}/v1/stats`).then(r => r.json()).then(data => {
-        document.getElementById('ws-status').className = 'connected';
-        document.getElementById('ws-label').textContent = 'Server online';
-        connectWS();
-      }).catch(() => {
-        document.getElementById('ws-label').textContent = 'Server offline';
+      /* ----------------------------- State ----------------------------- */
+      const state = {
+        mode: "demo",          // demo | live
+        gateway: false,        // whether /v1/stats answered
+        sessionId: null,
+        ws: null,
+        events: [],            // { ts, method, target, verdict, reason }
+        filter: "all",
+        replayTimer: null,
+        replaying: false
+      };
+
+      /* ----------------------------- Helpers ----------------------------- */
+      function toast(message, kind = "") {
+        const el = document.createElement("div");
+        el.className = "toast" + (kind ? ` toast--${kind}` : "");
+        el.textContent = message;
+        els.toastRegion.appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      }
+
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function formatTime(ts) {
+        const d = new Date(ts);
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function normalizeVerdict(v) {
+        if (v === "allow" || v === "deny" || v === "error") return v;
+        if (v === "blocked") return "deny";
+        return "allow";
+      }
+
+      function normalizeEvent(raw) {
+        const verdict = normalizeVerdict(raw.verdict || (raw.type === "blocked" ? "deny" : raw.type === "error" ? "error" : "allow"));
+        const method = (raw.request && raw.request.method) || raw.tool || "unknown";
+        const params = (raw.request && raw.request.params) || {};
+        const target = params.path || params.filePath || params.url || params.command || params.target || "";
+        return {
+          ts: typeof raw.ts === "number" ? raw.ts : Date.now(),
+          method: String(method),
+          target: String(target || ""),
+          verdict,
+          reason: String(raw.reason || (verdict === "allow" ? "Allowed by policy" : verdict === "deny" ? "Denied by policy" : "Gateway error"))
+        };
+      }
+
+      function demoEvents() {
+        const now = Date.now();
+        return DEMO_SCRIPT.map((row, i) => ({
+          ts: now - (DEMO_SCRIPT.length - i) * 4000,
+          method: row[0],
+          target: row[1],
+          verdict: row[2],
+          reason: row[3]
+        }));
+      }
+
+      function counts() {
+        const c = { total: state.events.length, allow: 0, deny: 0, error: 0 };
+        for (const e of state.events) c[e.verdict] += 1;
+        return c;
+      }
+
+      function ruleName(reason) {
+        const m = /rule "([^"]+)"/.exec(reason);
+        if (m) return m[1];
+        if (/^Network access disabled/.test(reason)) return "network-off";
+        if (/^Default policy/.test(reason)) return "default_action";
+        if (/^Gateway error/.test(reason)) return "gateway error";
+        return "policy";
+      }
+
+      /* ----------------------------- Mode + source note ----------------------------- */
+      function setMode(mode) {
+        state.mode = mode;
+        const copy = STATUS_COPY[mode];
+        els.liveState.dataset.state = mode === "live" ? "live" : mode === "offline" ? "offline" : "demo";
+        els.liveStateLabel.textContent = copy.label;
+        els.sourceNote.dataset.mode = mode === "live" ? "live" : "demo";
+        els.sourceNoteTitle.textContent = copy.noteTitle;
+        els.sourceNoteBody.textContent = copy.note;
+        if (mode === "live") {
+          els.btnSession.textContent = state.sessionId ? "New session" : "Start session";
+          els.btnSession.disabled = false;
+          els.btnStop.disabled = !state.sessionId;
+          els.editorSource.textContent = "example · gateway connected";
+        } else {
+          els.btnSession.textContent = "Replay example";
+          els.btnSession.disabled = state.replaying;
+          els.btnStop.disabled = true;
+          els.editorSource.textContent = "example";
+        }
+      }
+
+      /* ----------------------------- Rendering ----------------------------- */
+      function updateStats() {
+        const c = counts();
+        const pct = (n) => c.total ? Math.round((n / c.total) * 100) + "%" : "—";
+        els.statTotal.textContent = c.total;
+        els.statAllowed.textContent = c.allow;
+        els.statDenied.textContent = c.deny;
+        els.statErrors.textContent = c.error;
+        els.tabCount.textContent = c.total;
+        els.shareTotal.textContent = c.total ? `${c.total} logged` : "—";
+        els.shareAllow.textContent = pct(c.allow);
+        els.shareDeny.textContent = pct(c.deny);
+        els.shareError.textContent = pct(c.error);
+        els.fillTotal.style.width = c.total ? "100%" : "0";
+        els.fillAllow.style.width = (c.total ? (c.allow / c.total) * 100 : 0) + "%";
+        els.fillDeny.style.width = (c.total ? (c.deny / c.total) * 100 : 0) + "%";
+        els.fillError.style.width = (c.total ? (c.error / c.total) * 100 : 0) + "%";
+        renderDistribution(c);
+      }
+
+      function rowFor(e, animate) {
+        const tr = document.createElement("tr");
+        if (animate) tr.className = "row-enter";
+        const call = e.target ? `${e.method}(${e.target})` : `${e.method}()`;
+
+        const tdTime = document.createElement("td");
+        tdTime.className = "time";
+        tdTime.textContent = formatTime(e.ts);
+
+        const tdVerdict = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `verdict verdict--${e.verdict}`;
+        badge.textContent = e.verdict === "allow" ? "Allow" : e.verdict === "deny" ? "Deny" : "Error";
+        tdVerdict.appendChild(badge);
+
+        const tdTool = document.createElement("td");
+        tdTool.className = "tool";
+        tdTool.textContent = call;
+
+        const tdReason = document.createElement("td");
+        tdReason.className = "reason";
+        tdReason.textContent = e.reason;
+
+        tr.append(tdTime, tdVerdict, tdTool, tdReason);
+        return tr;
+      }
+
+      function visibleEvents() {
+        return state.filter === "all" ? state.events : state.events.filter((e) => e.verdict === state.filter);
+      }
+
+      function renderLedger(options = {}) {
+        const { animateLast = false } = options;
+        const list = visibleEvents();
+        const frag = document.createDocumentFragment();
+        list.forEach((e, i) => frag.appendChild(rowFor(e, animateLast && i === list.length - 1 && state.replaying)));
+        els.rows.replaceChildren(frag);
+
+        const hasAny = state.events.length > 0;
+        const hasVisible = list.length > 0;
+        els.empty.hidden = hasVisible;
+
+        if (!hasAny) {
+          const isLive = state.mode === "live";
+          els.empty.innerHTML = isLive
+            ? "<strong>No events yet</strong>Start a session, then send tool calls through the gateway to see them decided here."
+            : "<strong>Ledger is empty</strong>Replay the example session to see decisions against the default policy.";
+        } else if (!hasVisible) {
+          els.empty.innerHTML = `<strong>No ${state.filter === "allow" ? "allowed" : state.filter === "deny" ? "denied" : "error"} events</strong>Clear the filter to see the rest of this session.`;
+        }
+
+        const noun = list.length === 1 ? "event" : "events";
+        els.rowCount.textContent = state.filter === "all"
+          ? `${list.length} ${noun}`
+          : `${list.length} of ${state.events.length} ${noun}`;
+
+        if (options.scrollToEnd && els.autoScroll.checked) {
+          els.scroll.scrollTop = els.scroll.scrollHeight;
+        }
+      }
+
+      function renderDistribution(c) {
+        const rows = [
+          ["Allowed", c.allow, "allow"],
+          ["Denied", c.deny, "deny"],
+          ["Errors", c.error, "error"]
+        ];
+        const max = Math.max(1, c.allow, c.deny, c.error);
+        els.distBars.innerHTML = "";
+        for (const [label, n, key] of rows) {
+          const row = document.createElement("div");
+          row.className = "bar-row";
+
+          const lab = document.createElement("span");
+          lab.className = "bar-row__label";
+          lab.textContent = label;
+
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const fill = document.createElement("div");
+          fill.className = `bar-fill bar-fill--${key}`;
+          fill.style.width = c.total ? `${Math.round((n / max) * 100)}%` : "0";
+          track.appendChild(fill);
+
+          const val = document.createElement("span");
+          val.className = "bar-row__value";
+          const share = c.total ? Math.round((n / c.total) * 100) : 0;
+          val.textContent = `${n} `;
+          const dim = document.createElement("span");
+          dim.textContent = `· ${share}%`;
+          val.appendChild(dim);
+
+          row.append(lab, track, val);
+          els.distBars.appendChild(row);
+        }
+
+        /* Group decisions by deciding rule */
+        const groups = new Map();
+        for (const e of state.events) {
+          const name = ruleName(e.reason);
+          const g = groups.get(name) || { name, count: 0, verdicts: new Set() };
+          g.count += 1;
+          g.verdicts.add(e.verdict);
+          groups.set(name, g);
+        }
+        const sorted = Array.from(groups.values()).sort((a, b) => b.count - a.count);
+        els.reasonList.replaceChildren();
+        els.reasonEmpty.hidden = sorted.length > 0;
+        sorted.forEach((g, i) => {
+          const li = document.createElement("li");
+          const rank = document.createElement("span");
+          rank.className = "rank";
+          rank.textContent = pad(i + 1);
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = g.name;
+          const count = document.createElement("span");
+          count.className = "count";
+          count.textContent = `${g.count} ${g.count === 1 ? "call" : "calls"}`;
+          li.append(rank, name, count);
+          els.reasonList.appendChild(li);
+        });
+      }
+
+      /* ----------------------------- Session / event flow ----------------------------- */
+      function pushEvent(evt, options = {}) {
+        state.events.push(evt);
+        updateStats();
+        if (state.filter === "all" || state.filter === evt.verdict) {
+          renderLedger({ animateLast: true, scrollToEnd: !!options.scrollToEnd });
+        } else {
+          renderLedger({ scrollToEnd: false });
+        }
+      }
+
+      function loadDemo({ animate = false } = {}) {
+        stopReplay();
+        state.events = [];
+        state.filter = "all";
+        setFilter("all");
+        state.sessionId = "example-4f2a91c0";
+        els.sessionId.textContent = state.sessionId;
+        setMode("demo");
+        const list = demoEvents();
+        if (!animate) {
+          state.events = list;
+          updateStats();
+          renderLedger();
+          return;
+        }
+        state.replaying = true;
+        state.events = [];
+        updateStats();
+        renderLedger();
+        let i = 0;
+        const step = () => {
+          if (i >= list.length) {
+            state.replaying = false;
+            els.btnSession.disabled = false;
+            toast("Example replay complete — 18 calls against policy.yaml");
+            return;
+          }
+          pushEvent(list[i], { scrollToEnd: true });
+          i += 1;
+          state.replayTimer = setTimeout(step, 260);
+        };
+        els.btnSession.disabled = true;
+        step();
+      }
+
+      function stopReplay() {
+        if (state.replayTimer) { clearTimeout(state.replayTimer); state.replayTimer = null; }
+        state.replaying = false;
+      }
+
+      function setFilter(filter) {
+        state.filter = filter;
+        $$(".seg [data-filter]").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.filter === filter));
+        });
+        renderLedger();
+      }
+
+      /* ----------------------------- Live gateway ----------------------------- */
+      async function detectGateway() {
+        try {
+          const res = await fetch("/v1/stats", { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined });
+          if (!res.ok) throw new Error("bad status");
+          const data = await res.json();
+          state.gateway = data && data.status === "running";
+        } catch {
+          state.gateway = false;
+        }
+        if (state.gateway) {
+          stopReplay();
+          state.events = [];
+          state.sessionId = null;
+          els.sessionId.textContent = "—";
+          setMode("live");
+          updateStats();
+          renderLedger();
+          connectWS();
+        }
+      }
+
+      function connectWS() {
+        if (!("WebSocket" in window)) return;
+        try {
+          if (state.ws) { state.ws.onclose = null; state.ws.close(); }
+          const proto = location.protocol === "https:" ? "wss:" : "ws:";
+          const ws = new WebSocket(`${proto}//${location.host}/v1/stream`);
+          state.ws = ws;
+          ws.onmessage = (msg) => {
+            try {
+              const raw = JSON.parse(msg.data);
+              pushEvent(normalizeEvent(raw), { scrollToEnd: true });
+            } catch { /* ignore malformed frames */ }
+          };
+          ws.onclose = () => {
+            if (state.mode === "live") els.liveStateLabel.textContent = "Stream closed";
+          };
+        } catch { /* polling / reconnect is not required for the dashboard */ }
+      }
+
+      async function startLiveSession() {
+        els.btnSession.disabled = true;
+        try {
+          const res = await fetch("/v1/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          state.sessionId = data.sessionId;
+          state.events = [];
+          els.sessionId.textContent = data.sessionId.slice(0, 8);
+          els.btnSession.textContent = "New session";
+          els.btnStop.disabled = false;
+          updateStats();
+          renderLedger();
+          connectWS();
+          toast("Live session started: " + data.sessionId.slice(0, 8), "success");
+        } catch (err) {
+          toast("Could not start a session — is the gateway reachable?", "error");
+          setMode("live");
+        } finally {
+          els.btnSession.disabled = false;
+        }
+      }
+
+      async function stopLiveSession() {
+        if (!state.sessionId) return;
+        try {
+          await fetch(`/v1/sessions/${encodeURIComponent(state.sessionId)}/stop`, { method: "POST" });
+        } catch { /* the session is still cleared locally */ }
+        if (state.ws) { state.ws.onclose = null; state.ws.close(); state.ws = null; }
+        state.sessionId = null;
+        els.sessionId.textContent = "—";
+        els.btnStop.disabled = true;
+        els.btnSession.textContent = "Start session";
+        toast("Session stopped — audit log written");
+        renderLedger();
+      }
+
+      /* ----------------------------- Policy tab ----------------------------- */
+      const CHECK_ROWS = [
+        ["version", "version declared"],
+        ["rules", "at least one rule"],
+        ["default", "default_action set"],
+        ["network", "network rule present"],
+        ["ids", "every rule has an id"]
+      ];
+
+      function setChecks(results) {
+        els.checkList.replaceChildren();
+        CHECK_ROWS.forEach(([key, label], i) => {
+          const res = results ? results[key] : null;
+          const li = document.createElement("li");
+          li.dataset.ok = res === null || res === undefined ? "idle" : String(!!res.ok);
+          const mark = document.createElement("span");
+          mark.className = "mark";
+          mark.setAttribute("aria-hidden", "true");
+          mark.textContent = res === null || res === undefined ? "·" : res.ok ? "✓" : "✕";
+          const text = document.createElement("span");
+          text.className = "text";
+          text.textContent = label;
+          if (res && !res.ok && res.detail) {
+            const small = document.createElement("small");
+            small.textContent = res.detail;
+            text.appendChild(small);
+          }
+          const sr = document.createElement("span");
+          sr.className = "sr-only";
+          sr.textContent = res === null || res === undefined ? "not checked" : res.ok ? "passed" : "failed";
+          li.append(mark, text, sr);
+          els.checkList.appendChild(li);
+        });
+      }
+
+      function localPolicyCheck(text) {
+        const lines = text.split(/\r?\n/);
+        const body = lines.map((l) => l.replace(/#.*$/, ""));
+        const joined = body.join("\n");
+
+        const version = /^\s*version\s*:\s*['"]?[0-9]+(\.[0-9]+)*['"]?\s*$/m.test(joined);
+        const ruleIds = body.filter((l) => /^\s*-\s*id\s*:\s*\S+/.test(l));
+        const ruleStarts = body.filter((l) => /^\s*-\s+id\s*:/.test(l)).length;
+        const hasRulesKey = /^\s*rules\s*:\s*$/m.test(joined) || ruleStarts > 0;
+        const defaultAction = /^\s*default_action\s*:\s*(allow|deny)\s*$/m.exec(joined);
+        const network = /^\s*network\s*:\s*['"]?(on|off|allowlist)['"]?\s*$/m.exec(joined);
+        const idsOk = ruleStarts > 0 && ruleIds.length === ruleStarts;
+
+        const results = {
+          version: { ok: version, detail: version ? "" : "Add e.g. version: '1.0'" },
+          rules: { ok: hasRulesKey && ruleStarts > 0, detail: hasRulesKey && ruleStarts > 0 ? "" : "Define at least one rule under rules:" },
+          default: { ok: !!defaultAction, detail: defaultAction ? "" : "Set default_action to allow or deny" },
+          network: { ok: !!network, detail: network ? "" : "Add a rule with network: 'off' to block egress" },
+          ids: { ok: idsOk, detail: idsOk ? "" : "Each list item under rules: needs a unique id: field" }
+        };
+        const ok = Object.values(results).every((r) => r.ok);
+        return { ok, results, ruleCount: ruleStarts };
+      }
+
+      function runPolicyCheck() {
+        const text = els.editor.value;
+        const local = localPolicyCheck(text);
+        setChecks(local.results);
+
+        const summary = local.ok
+          ? `Structure OK — ${local.ruleCount} ${local.ruleCount === 1 ? "rule" : "rules"} parsed. First matching rule wins; unmatched calls fall through to default_action.`
+          : "Structure check failed. Fix the items marked ✕ before handing this policy to the gateway.";
+        els.checkNote.textContent = summary;
+
+        if (state.gateway) {
+          fetch("/v1/policies/validate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ version: "1.0", rules: [], default_action: "deny" })
+          }).then((res) => {
+            if (res.ok) toast("Gateway reachable · structural check passed locally", "success");
+          }).catch(() => {});
+        }
+      }
+
+      /* ----------------------------- Tabs ----------------------------- */
+      const tabButtons = $$(".tab");
+      const tabPanels = {
+        ledger: $("#ledger-panel"),
+        policy: $("#policy-panel"),
+        dist: $("#dist-panel")
+      };
+
+      function activateTab(name, focus = false) {
+        tabButtons.forEach((btn) => {
+          const on = btn.dataset.tab === name;
+          btn.setAttribute("aria-selected", String(on));
+          btn.tabIndex = on ? 0 : -1;
+          if (on && focus) btn.focus();
+        });
+        Object.entries(tabPanels).forEach(([key, panel]) => { panel.hidden = key !== name; });
+        if (name === "dist") renderDistribution(counts());
+      }
+
+      tabButtons.forEach((btn, i) => {
+        btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+        btn.addEventListener("keydown", (ev) => {
+          if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft" && ev.key !== "Home" && ev.key !== "End") return;
+          ev.preventDefault();
+          let next = i;
+          if (ev.key === "ArrowRight") next = (i + 1) % tabButtons.length;
+          if (ev.key === "ArrowLeft") next = (i - 1 + tabButtons.length) % tabButtons.length;
+          if (ev.key === "Home") next = 0;
+          if (ev.key === "End") next = tabButtons.length - 1;
+          activateTab(tabButtons[next].dataset.tab, true);
+        });
       });
-    }, 500);
+
+      /* ----------------------------- Events ----------------------------- */
+      els.btnSession.addEventListener("click", () => {
+        if (state.mode === "live") startLiveSession();
+        else loadDemo({ animate: true });
+      });
+      els.btnStop.addEventListener("click", stopLiveSession);
+      els.btnClear.addEventListener("click", () => {
+        if (state.mode === "live") { toast("Live sessions keep their own audit log; start a new session to reset."); return; }
+        stopReplay();
+        state.events = [];
+        state.replaying = false;
+        els.btnSession.disabled = false;
+        updateStats();
+        renderLedger();
+      });
+      $$(".seg [data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => setFilter(btn.dataset.filter));
+      });
+      els.btnValidate.addEventListener("click", runPolicyCheck);
+      els.btnResetPolicy.addEventListener("click", () => {
+        els.editor.value = DEFAULT_POLICY;
+        setChecks(null);
+        els.checkNote.innerHTML = "Runs locally against the YAML text above. When the gateway is running, validation is also sent to <code>/v1/policies/validate</code>.";
+        toast("Example policy restored");
+      });
+
+      /* ----------------------------- Boot ----------------------------- */
+      els.editor.value = DEFAULT_POLICY;
+      setChecks(null);
+      loadDemo();
+      detectGateway();
+    })();
   </script>
 </body>
 </html>
