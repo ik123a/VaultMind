@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "npx serve dist",
-    "build": "mkdir -p dist && cp src/index.html dist/index.html"
+    "build": "node -e \"const fs=require('fs');fs.mkdirSync('dist',{recursive:true});fs.copyFileSync('src/index.html','dist/index.html')\""
   },
   "devDependencies": {
     "serve": "^14.2.0"
